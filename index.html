@@ -28,7 +28,12 @@
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .actions button { margin-top: 4px; padding: 7px 12px; font-size: 0.82rem; }
     #qr-preview-box { display: none; text-align: center; }
-    #qrcode { display: inline-block; padding: 12px; background: #fff; }
+    #qrcode {
+      display: inline-block;
+      padding: 24px;
+      background: #ffffff;
+      border-radius: 8px;
+    }
     .preview-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
     @media print {
       body * { visibility: hidden; }
@@ -42,6 +47,7 @@
         align-items: center;
         box-shadow: none;
         margin: 0;
+        background: #ffffff;
       }
       .preview-actions, #preview-url { display: none; }
     }
@@ -63,7 +69,7 @@
         <input type="date" id="created_date" required>
 
         <label for="review_url">Link Tujuan Ulasan Google Maps (Opsional)</label>
-        <input type="url" id="review_url" placeholder="Bisa diisi nanti saat aktivasi">
+        <input type="url" id="review_url" placeholder="https://search.google.com/local/writereview?placeid=...">
 
         <button type="submit" class="btn-primary" id="save-btn">Simpan & Siapkan QR</button>
       </form>
@@ -208,6 +214,8 @@
         text: targetUrl,
         width: 320,
         height: 320,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
         correctLevel: QRCode.CorrectLevel.H
       });
 
@@ -217,10 +225,23 @@
       document.getElementById('download-btn').onclick = () => {
         const canvas = qrContainer.querySelector('canvas');
         const img = qrContainer.querySelector('img');
-        const dataUrl = canvas ? canvas.toDataURL('image/png') : img.src;
+        const sourceEl = canvas || img;
+        if (!sourceEl) return;
+
+        const margin = 48;
+        const size = 320;
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = size + margin * 2;
+        exportCanvas.height = size + margin * 2;
+
+        const ctx = exportCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+        ctx.drawImage(sourceEl, margin, margin, size, size);
+
         const a = document.createElement('a');
-        a.href = dataUrl;
-        a.download = `${code}-${name.replace(/\s+/g, '-')}.png`;
+        a.href = exportCanvas.toDataURL('image/png');
+        a.download = `${code}-${(name || 'qr').replace(/\s+/g, '-')}.png`;
         a.click();
       };
     }
