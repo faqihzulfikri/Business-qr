@@ -1,5 +1,5 @@
 {
   "rewrites": [
-    { "source": "/r/:code", "destination": "/go.html?c=:code" }
+    { "source": "/r/(.*)", "destination": "/r/index.html" }
   ]
 }
