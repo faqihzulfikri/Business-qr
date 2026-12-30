@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin QR Review Google Maps</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding: 16px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.4rem; margin-bottom: 16px; }
+    .card { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 10px; margin-bottom: 4px; }
+    input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+    button { margin-top: 14px; padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    .btn-primary { background: #2563eb; color: #fff; width: 100%; }
+    .btn-secondary { background: #e2e8f0; color: #0f172a; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+    .qr-item { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #e2e8f0; padding: 14px 0; }
+    .qr-item:last-child { border-bottom: none; }
+    .qr-header { display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: #dbeafe; color: #1d4ed8; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
+    .meta { font-size: 0.82rem; color: #64748b; word-break: break-all; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .actions button { margin-top: 4px; padding: 7px 12px; font-size: 0.82rem; }
+    #qr-preview-box { display: none; text-align: center; padding: 16px; background: #fff; border-radius: 12px; margin-top: 12px; }
+    #qrcode { display: inline-block; padding: 12px; background: #fff; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Admin Aktivasi QR Rating</h1>
+
+    <div class="card">
+      <form id="qr-form">
+        <label for="code">Kode QR (contoh: qr-001)</label>
+        <input type="text" id="code" placeholder="qr-001" required>
+
+        <label for="business_name">Nama Bisnis / Toko</label>
+        <input type="text" id="business_name" placeholder="Kopi Kenangan Bandung" required>
+
+        <label for="created_date">Tanggal Pembuatan</label>
+        <input type="date" id="created_date" required>
+
+        <label for="review_url">Link Tujuan Ulasan Google Maps</label>
+        <input type="url" id="review_url" placeholder="https://search.google.com/local/writereview?placeid=..." required>
+
+        <button type="submit" class="btn-primary" id="save-btn">Simpan & Aktivasi QR</button>
+      </form>
+    </div>
+
+    <div id="qr-preview-box" class="card">
+      <h3 id="preview-title" style="margin-top:0;">Preview QR</h3>
+      <div id="qrcode"></div>
+      <div class="meta" id="preview-url" style="margin-top:8px;"></div>
+      <button class="btn-primary" id="download-btn" style="margin-top:12px;">Download QR (PNG)</button>
+      <button class="btn-secondary" onclick="document.getElementById('qr-preview-box').style.display='none'">Tutup</button>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:1.1rem; margin-top:0;">Daftar QR Code</h2>
+      <div id="qr-list">Memuat data...</div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'GANTI_DENGAN_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'GANTI_DENGAN_SUPABASE_ANON_KEY';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Set tanggal hari ini secara otomatis
+    document.getElementById('created_date').valueAsDate = new Date();
+
+    const form = document.getElementById('qr-form');
+    const qrListEl = document.getElementById('qr-list');
+
+    async function loadQRCodes() {
+      const { data, error } = await supabaseClient
+        .from('qr_codes')
+        .select('*')
+        .order('code', { ascending: true });
+
+      if (error) {
+        qrListEl.innerHTML = 'Gagal memuat data: ' + error.message;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        qrListEl.innerHTML = 'Belum ada data QR.';
+        return;
+      }
+
+      qrListEl.innerHTML = '';
+      data.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'qr-item';
+        const shortUrl = `${window.location.origin}/r/${item.code}`;
+
+        div.innerHTML = `
+          <div class="qr-header">
+            <strong>${item.business_name}</strong>
+            <span class="badge">${item.code}</span>
+          </div>
+          <div class="meta">Tanggal: ${item.created_date || '-'}</div>
+          <div class="meta">Link QR: ${shortUrl}</div>
+          <div class="meta">Tujuan: ${item.review_url}</div>
+          <div class="actions">
+            <button class="btn-primary" onclick="showQR('${item.code}', '${item.business_name.replace(/'/g, "\\'")}')">Lihat / Download QR</button>
+            <button class="btn-secondary" onclick="editQR('${item.code}', '${item.business_name.replace(/'/g, "\\'")}', '${item.created_date}', '${item.review_url}')">Edit</button>
+            <button class="btn-danger" onclick="deleteQR('${item.code}')">Hapus</button>
+          </div>
+        `;
+        qrListEl.appendChild(div);
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = document.getElementById('code').value.trim().toLowerCase();
+      const business_name = document.getElementById('business_name').value.trim();
+      const created_date = document.getElementById('created_date').value;
+      const review_url = document.getElementById('review_url').value.trim();
+
+      const btn = document.getElementById('save-btn');
+      btn.innerText = 'Menyimpan...';
+      btn.disabled = true;
+
+      // upsert otomatis insert baru atau update jika kode sudah ada
+      const { error } = await supabaseClient
+        .from('qr_codes')
+        .upsert([{ code, business_name, created_date, review_url }], { onConflict: 'code' });
+
+      btn.innerText = 'Simpan & Aktivasi QR';
+      btn.disabled = false;
+
+      if (error) {
+        alert('Error: ' + error.message);
+        return;
+      }
+
+      form.reset();
+      document.getElementById('created_date').valueAsDate = new Date();
+      loadQRCodes();
+      showQR(code, business_name);
+    });
+
+    function editQR(code, name, date, url) {
+      document.getElementById('code').value = code;
+      document.getElementById('business_name').value = name;
+      document.getElementById('created_date').value = date;
+      document.getElementById('review_url').value = url;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteQR(code) {
+      if (!confirm(`Hapus data ${code}?`)) return;
+      await supabaseClient.from('qr_codes').delete().eq('code', code);
+      loadQRCodes();
+    }
+
+    function showQR(code, name) {
+      const box = document.getElementById('qr-preview-box');
+      const qrContainer = document.getElementById('qrcode');
+      const targetUrl = `${window.location.origin}/r/${code}`;
+
+      document.getElementById('preview-title').innerText = `${code} - ${name}`;
+      document.getElementById('preview-url').innerText = targetUrl;
+      qrContainer.innerHTML = '';
+
+      new QRCode(qrContainer, {
+        text: targetUrl,
+        width: 300,
+        height: 300,
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      box.style.display = 'block';
+      box.scrollIntoView({ behavior: 'smooth' });
+
+      document.getElementById('download-btn').onclick = () => {
+        const canvas = qrContainer.querySelector('canvas');
+        const img = qrContainer.querySelector('img');
+        const dataUrl = canvas ? canvas.toDataURL('image/png') : img.src;
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = `${code}-${name.replace(/\s+/g, '-')}.png`;
+        a.click();
+      };
+    }
+
+    loadQRCodes();
+  </script>
+</body>
+</html>
