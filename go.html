@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mengarahkan ke Ulasan Google Maps...</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background: #f8fafc;
+      color: #334155;
+      text-align: center;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="status">Mengarahkan ke halaman ulasan...</div>
+
+  <script>
+    const SUPABASE_URL = 'https://jcetahenakxrosxfpzww.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_st8O1PQhFi5JYmglVfIomw_cJzLVMAg';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function redirectUser() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('c');
+
+      if (!code) {
+        document.getElementById('status').innerText = 'Kode QR tidak ditemukan.';
+        return;
+      }
+
+      const { data, error } = await supabaseClient
+        .from('qr_codes')
+        .select('review_url')
+        .eq('code', code.toLowerCase())
+        .single();
+
+      if (error || !data || !data.review_url) {
+        document.getElementById('status').innerText = 'QR Code belum diaktivasi atau tidak ditemukan.';
+        return;
+      }
+
+      window.location.replace(data.review_url);
+    }
+
+    redirectUser();
+  </script>
+</body>
+</html>
